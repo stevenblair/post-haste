@@ -1,0 +1,88 @@
+/*
+ * Dark loading screen.
+ *
+ * content.js sets gmt-boot="dark" on <html> before Gmail's first paint and
+ * removes it as soon as the loading screen is gone, so none of this touches
+ * the real Gmail UI or its theme.
+ *
+ * Gmail's loading screen is a full-size white #loading overlay. Inverting it
+ * (rather than recolouring it) keeps the logo animation's white masks correct:
+ * white becomes #121212 and the brand colours keep their hue. The screen is
+ * pinned to the light scheme first so its default black text inverts to light.
+ */
+html[gmt-boot="dark"] {
+  background-color: #121212 !important;
+}
+
+html[gmt-boot="dark"] #loading,
+html[gmt-boot="dark"] [gmt-overlay] {
+  color-scheme: light !important;
+  filter: invert(0.93) hue-rotate(180deg) !important;
+}
+
+/*
+ * Lean rendering.
+ *
+ * 1ms rather than 0 so transitionend still fires for any code waiting on it.
+ */
+html[gmt-lean] *,
+html[gmt-lean] *::before,
+html[gmt-lean] *::after {
+  transition-duration: 1ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+
+/*
+ * Dark messages and compose (darkmail.js sets the gmt-dm attributes).
+ *
+ *   gmt-dm="path"    an ancestor of an open message, inside the white pane
+ *   gmt-dm="body"    the message itself, recoloured element by element
+ *   gmt-dm="island"  a compose window, a pop-up such as a list of suggested
+ *                    addresses, or a message too large to recolour
+ *
+ * Whatever hangs off a "path" element to the side is one of Gmail's own
+ * controls. Those, and the islands, are shown through a filter: 88% inversion
+ * turns white into #1f1f1f and black into #e0e0e0, and the half turn of hue
+ * puts the colours back where they were. Pictures get the turn and a full
+ * inversion of their own, which cancels the filter around them except for a
+ * slight loss of contrast. Gmail's icons are pictures too, but dark ones made
+ * for a white page, so those stay inverted.
+ */
+/* None of these may fade in: with a transition, even the 1 ms one that lean
+   rendering leaves, the first frame painted would still be the old look. */
+[gmt-dm],
+[gmt-dm="path"] > :not([gmt-dm]) {
+  transition-property: none !important;
+}
+
+[gmt-dm="path"][gmt-bg] {
+  background-color: var(--gmt-b, #1f1f1f) !important;
+}
+
+/* Gmail's Compose button: a little lighter than the page, so it still reads
+   as a button. */
+[gmt-dm="button"]:not([gmt-as]) {
+  filter: invert(0.8) hue-rotate(180deg) !important;
+}
+
+/* The Upgrade button in the top bar. Once its colours are known the Compose
+   button is shown in them instead (gmt-as), through a filter that
+   darkmail.js builds. */
+[gmt-hide] {
+  display: none !important;
+}
+
+[gmt-dm="path"][gmt-bd] {
+  border-color: var(--gmt-o, #424242) !important;
+}
+
+:is([gmt-dm="path"] > :not([gmt-dm]), [gmt-dm="island"]):not(img, video, canvas),
+[gmt-dm="path"] > img:is([src*="cleardot"], [src*="gstatic.com"]):not([src*="emoji"]) {
+  filter: invert(0.88) hue-rotate(180deg) !important;
+}
+
+:is([gmt-dm="path"] > :not([gmt-dm]), [gmt-dm="island"]) :is(img, video, canvas):not([src*="cleardot"], [src*="gstatic.com"]),
+:is([gmt-dm="path"] > :not([gmt-dm]), [gmt-dm="island"]) img[src*="emoji"] {
+  filter: hue-rotate(180deg) invert(1) !important;
+}

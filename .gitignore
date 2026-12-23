@@ -1,0 +1,26 @@
+# Built packages and the release folder (python tools/build.py)
+dist/
+web-ext-artifacts/
+
+# Test output: screenshots, downloads, copies of the extension
+tests/out/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node, if web-ext is installed locally
+node_modules/
+
+# Traces and self-test reports saved from a real Gmail session. They hold no
+# mail content, but they do not belong in the repository.
+post-haste-trace-*.json
+selftest-*.json
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

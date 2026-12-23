@@ -1,0 +1,7 @@
+{
+  "dev": false,
+  "build": 8,
+  "autoTest": false,
+  "run": 5,
+  "testUrl": "https://mail.google.com/mail/u/0/#inbox"
+}
