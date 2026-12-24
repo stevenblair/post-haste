@@ -138,6 +138,12 @@ class Browser:
                 "Services.prefs.setIntPref('layout.css.prefers-color-scheme.content-override', arguments[0])",
                 0 if dark else 1,
             )
+        # The page's process hears of the change a moment later. A page loaded
+        # before then would start under the old scheme.
+        self.wait_js(
+            "return matchMedia('(prefers-color-scheme: dark)').matches === %s" % ("true" if dark else "false"),
+            what="colour scheme to change",
+        )
 
     def open_popup(self):
         self.driver.switch_to.window(self.popup_tab)
@@ -291,6 +297,58 @@ def test_renamed_loading_screen_is_still_darkened(b):
     assert not b.js("return document.getElementById('splash').hasAttribute('gmt-overlay')")
 
 
+def test_loading_screen_darkened_by_something_else_is_not_inverted(b):
+    b.set_scheme(dark=True)
+    b.load("early=dark", wait=False)
+    b.wait_js("return !!document.getElementById('loading')")
+    early = boot_state(b)
+    # What each frame from here on shows: the screen's colour and the colour
+    # of what is in it, as they stand that frame, and whether it is inverted.
+    b.js(
+        """
+        window.__frames = [];
+        const screen = document.getElementById('loading');
+        const lum = (text) => {
+          const [r, g, b] = text.match(/[\\d.]+/g).map(Number);
+          return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+        };
+        const frame = () => {
+          if (getComputedStyle(screen).display === 'none') return;
+          const style = getComputedStyle(screen);
+          const invert = /invert\\(([\\d.]+)\\)/.exec(style.filter);
+          const inverted = Boolean(invert) && Number(invert[1]) > 0.5;
+          const inside = getComputedStyle(screen.firstElementChild).backgroundColor;
+          const insideDark = !/, 0\\)$/.test(inside) && lum(inside) < 0.5;
+          window.__frames.push({
+            white: (lum(style.backgroundColor) > 0.5) !== inverted || (insideDark && inverted),
+            screen: style.backgroundColor, inside, filter: style.filter,
+            boot: document.documentElement.getAttribute('gmt-boot'),
+          });
+          requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+        """
+    )
+    # Already dark, so inverting it would turn it white.
+    assert early["atParse"] == "dim", early
+    if not b.js("return window.__earlyDarkGone === true"):
+        assert early["attr"] == "dim" and early["filter"] == "none", early
+        assert early["canvas"] == "rgb(18, 18, 18)", early
+    # White again once the other extension lets go: inverted from then on.
+    b.wait_js("return window.__earlyDarkGone === true", what="early dark removed")
+    b.wait_js("return document.documentElement.getAttribute('gmt-boot') === 'dark'", timeout=1, what="inverted again")
+    assert "invert" in boot_state(b)["filter"]
+    b.wait_js("return window.__ready === true")
+    time.sleep(0.2)
+    assert boot_state(b)["attr"] is None
+    # Not one frame of white on the way, the frame of the change included.
+    frames = b.js("return window.__frames")
+    assert len(frames) > 20, len(frames)
+    assert {frame["boot"] for frame in frames} == {"dim", "dark"}, {frame["boot"] for frame in frames}
+    white = [frame for frame in frames if frame["white"]]
+    assert not white, white
+
+
 def test_page_without_loading_screen_is_released_at_once(b):
     b.set_scheme(dark=True)
     b.load("screen=none")
@@ -298,14 +356,49 @@ def test_page_without_loading_screen_is_released_at_once(b):
     assert "no loading screen" in b.popup_text().lower()
 
 
+# Changes the opacity of #t, which the mock gives a 1 s transition, and of a
+# row, which has none. Reports the look straight after the change, when the
+# transition ended, and how many transitions the row's change started.
+FADE_PROBE = """
+const done = arguments[arguments.length - 1];
+const probe = document.getElementById('t');
+const to = getComputedStyle(probe).opacity === '1' ? '0.2' : '1';
+const started = performance.now();
+let endedMs = null;
+probe.addEventListener('transitionend', () => { endedMs = Math.round(performance.now() - started); }, { once: true });
+probe.style.opacity = to;
+const atOnce = getComputedStyle(probe).opacity;
+const row = document.querySelector('tr.zA');
+let rowRuns = 0;
+const count = (event) => { if (event.target === row) rowRuns += 1; };
+document.addEventListener('transitionrun', count);
+getComputedStyle(row).color;
+row.style.color = row.style.color ? '' : 'rgb(1, 2, 3)';
+const rowAtOnce = getComputedStyle(row).color;
+setTimeout(() => {
+  document.removeEventListener('transitionrun', count);
+  done({ to, atOnce, endedMs, rowRuns, rowAtOnce, rowDuration: getComputedStyle(row).transitionDuration });
+}, 300);
+"""
+
+
 def test_lean_rendering_toggles_live(b):
     b.load()
-    duration = "return getComputedStyle(document.getElementById('t')).transitionDuration"
-    assert b.js(duration) == "0.001s", b.js(duration)
+    lean = b.driver.execute_async_script(FADE_PROBE)
+    # Gmail's own transition shows its end at once and is over within a frame
+    # or two, so whatever waits for it to end is not kept waiting.
+    assert lean["atOnce"] == lean["to"], lean
+    assert lean["endedMs"] is not None and lean["endedMs"] < 150, lean
+    # An element Gmail never animated is given no transition of its own.
+    assert lean["rowDuration"] == "0s" and lean["rowRuns"] == 0, lean
+    assert lean["rowAtOnce"] in ("rgb(1, 2, 3)", b.js("return getComputedStyle(document.body).color")), lean
     b.set_settings(lean=False)
-    assert b.js(duration) == "1s", b.js(duration)
+    plain = b.driver.execute_async_script(FADE_PROBE)
+    assert plain["atOnce"] != plain["to"] and plain["endedMs"] is None, plain
+    time.sleep(1.2)
     b.set_settings(lean=True)
-    assert b.js(duration) == "0.001s", b.js(duration)
+    again = b.driver.execute_async_script(FADE_PROBE)
+    assert again["atOnce"] == again["to"] and again["endedMs"] is not None and again["endedMs"] < 150, again
 
 
 def check_close_prompt(b, variant):
@@ -1064,7 +1157,7 @@ def test_dark_messages_follow_gmail_and_the_setting(b):
     b.wait_js("return !!document.querySelector('#b1[gmt-dm=body]')", what="darkened on request")
     b.set_settings(darkMail="off")
     b.wait_js(MARKED.replace("return ", "return 0 === "), what="everything undone")
-    # Going back is allowed its 1 ms transition.
+    # Going back is allowed a moment.
     time.sleep(0.2)
     assert rgb_of(css_colour(b, "#pane", "backgroundColor")) == [255, 255, 255]
     state = b.js("const e = document.getElementById('link'); return [getComputedStyle(e).color, e.className, e.getAttribute('style'), document.getElementById('b1').outerHTML.slice(0, 200)]")
@@ -1266,7 +1359,7 @@ def test_upgrade_button_is_hidden_and_compose_takes_its_colours(b):
         b.wait_js("return document.getElementById('upgrade').getClientRects().length === 0", what="Upgrade button hidden again")
         assert b.js(no_gap)
 
-        # With no classes, no link and its text in another language it is
+        # With no classes, no link, and its text in another language it is
         # found by its look alone.
         b.js(forget)
         b.load("view=conv&theme=dark&upgrade=plain")
@@ -1344,6 +1437,7 @@ TESTS = [
     test_remembered_dark_gmail_theme_counts,
     test_dark_loading_always_and_off,
     test_renamed_loading_screen_is_still_darkened,
+    test_loading_screen_darkened_by_something_else_is_not_inverted,
     test_page_without_loading_screen_is_released_at_once,
     test_lean_rendering_toggles_live,
     test_close_prompt_listener,

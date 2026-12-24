@@ -86,11 +86,27 @@
     );
   }
 
+  // Whether the loading screen is light, and so needs inverting. Something
+  // else may have darkened it already: another dark-mode extension can paint
+  // every element dark for a moment while it starts. Inverting that would
+  // turn the screen white.
+  function screenIsLight() {
+    const screen = document.getElementById('loading') || document.querySelector('[gmt-overlay]');
+    if (!screen) return true;
+    const colour = parseColor(getComputedStyle(screen).backgroundColor);
+    return !colour || colour.a < 0.5 || luminance(colour) > 0.5;
+  }
+
+  // gmt-boot="dark" darkens the page and inverts the loading screen;
+  // gmt-boot="dim" darkens the page and leaves the loading screen as it is.
   function applyBootState() {
     if (!boot.active) return;
     boot.dark = wantDark();
-    if (boot.dark) root.setAttribute('gmt-boot', 'dark');
+    const state = !boot.dark ? null : screenIsLight() ? 'dark' : 'dim';
+    if (root.getAttribute('gmt-boot') === state) return;
+    if (state) root.setAttribute('gmt-boot', state);
     else root.removeAttribute('gmt-boot');
+    if (state === 'dim') boot.dimmed = (boot.dimmed || 0) + 1;
   }
 
   function parseColor(text) {
@@ -134,6 +150,7 @@
 
   function endBoot(reason) {
     clearInterval(bootTimer);
+    bootWatch.disconnect();
     boot.active = false;
     boot.endedBy = reason;
     boot.ms = Math.round(performance.now());
@@ -147,6 +164,7 @@
   }
 
   function bootTick() {
+    applyBootState();
     const loading = document.getElementById('loading');
     if (loading) {
       boot.found = '#loading';
@@ -189,6 +207,151 @@
   window.addEventListener('load', () => { loadedAt = performance.now(); }, { once: true });
   applyBootState();
   const bootTimer = setInterval(bootTick, 50);
+
+  // The loading screen is looked at again before every frame, and whenever a
+  // stylesheet is added to or taken out of the page, so that a change in its
+  // colour never reaches the screen inverted the wrong way.
+  const bootWatch = new MutationObserver(() => {
+    if (document.head && !bootWatch.head) {
+      bootWatch.head = true;
+      bootWatch.observe(document.head, { childList: true });
+    }
+    applyBootState();
+  });
+  bootWatch.observe(root, { childList: true });
+  function bootFrame() {
+    if (!boot.active) return;
+    applyBootState();
+    requestAnimationFrame(bootFrame);
+  }
+  requestAnimationFrame(bootFrame);
+
+  // @dev-only (tools/build.py leaves this block out of a release)
+  // What shows at five points of the window on each frame while Gmail loads,
+  // kept as the moments it changed: the element that paints there (tag, id,
+  // and classes; no text), its colour, and whether the loading-screen filter
+  // is over it. For finding a white frame that gets past the dark screen.
+  const frameLog = {
+    scheme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+    visibleAtStart: document.visibilityState,
+    scriptStartedMs: Math.round(performance.now()),
+    firstFrameMs: null,
+    endedMs: null,
+    samples: 0,
+    lightSamples: 0,
+    lightMs: 0,
+    changes: [],
+  };
+  // How many transitions the page ran while loading, for judging lean rendering.
+  const fades = { started: 0, ended: 0 };
+  document.addEventListener('transitionrun', () => { fades.started += 1; }, true);
+  document.addEventListener('transitionend', () => { fades.ended += 1; }, true);
+  const FRAME_POINTS = [[0.5, 0.5], [0.15, 0.2], [0.85, 0.2], [0.15, 0.85], [0.85, 0.85]];
+
+  function nameOf(element) {
+    const classes = typeof element.className === 'string' ? element.className.trim() : '';
+    return element.tagName
+      + (element.id ? `#${element.id}` : '')
+      + (classes ? `.${classes.split(/\s+/).slice(0, 3).join('.')}` : '');
+  }
+
+  function shownAt(x, y) {
+    for (const element of document.elementsFromPoint(x, y)) {
+      const style = getComputedStyle(element);
+      if (style.visibility === 'hidden' || Number(style.opacity) < 0.1) continue;
+      const picture = style.backgroundImage !== 'none';
+      const colour = parseColor(style.backgroundColor);
+      if (!picture && (!colour || colour.a < 0.5)) continue;
+      // Read from the screen's style as it stands this frame, not from the
+      // attribute: a filter that is still fading in does not invert yet.
+      const host = element.closest('#loading, [gmt-overlay]');
+      const invert = host ? /invert\(([\d.]+)(%?)\)/.exec(getComputedStyle(host).filter) : null;
+      const filtered = Boolean(invert) && Number(invert[1]) / (invert[2] ? 100 : 1) > 0.5;
+      let light = picture ? null : luminance(colour) > 0.6;
+      if (filtered && light !== null) light = !light;
+      const look = light === null ? 'picture' : light ? 'LIGHT' : 'dark';
+      return `${look} ${nameOf(element)} ${picture ? 'image' : style.backgroundColor}${filtered ? ' filtered' : ''}`;
+    }
+    // Nothing paints there, so the browser's own canvas shows through.
+    const scheme = getComputedStyle(root).colorScheme;
+    const darkCanvas = /dark/.test(scheme) && (frameLog.scheme === 'dark' || !/light/.test(scheme));
+    return `${darkCanvas ? 'dark' : 'LIGHT'} canvas (color-scheme: ${scheme})`;
+  }
+
+  let lastShown = '';
+  let lastFrameAt = null;
+  let lastWasLight = false;
+  // Sampled on a timer as well as on each frame: Firefox runs no frame
+  // callbacks until the page's first scripts have finished, which is the
+  // stretch a white frame is most likely in.
+  function sample(now, onFrame) {
+    if (frameLog.endedMs !== null) return;
+    // Between frames, show what the next frame would.
+    if (!onFrame) applyBootState();
+    if (onFrame && frameLog.firstFrameMs === null) frameLog.firstFrameMs = Math.round(now);
+    frameLog.samples += 1;
+    if (lastWasLight) {
+      frameLog.lightSamples += 1;
+      frameLog.lightMs += Math.round(now - lastFrameAt);
+    }
+    const seen = FRAME_POINTS.map(([fx, fy]) => shownAt(window.innerWidth * fx, window.innerHeight * fy));
+    const screen = document.getElementById('loading');
+    const others = document.querySelectorAll('style[class*="darkreader"], meta[name="darkreader"]').length;
+    const shown = [...new Set(seen)].join(' | ')
+      + ` [boot ${root.getAttribute('gmt-boot') || 'off'}]`
+      + (screen ? ` [#loading ${getComputedStyle(screen).backgroundColor}]` : '')
+      + (others ? ` [${others} Dark Reader marks]` : '');
+    if (shown !== lastShown && frameLog.changes.length < 150) {
+      frameLog.changes.push({ ms: Math.round(now), shows: shown });
+      lastShown = shown;
+    }
+    lastWasLight = seen.some((text) => text.startsWith('LIGHT'));
+    lastFrameAt = now;
+    if (now > 25000 || (boot.ms !== null && now > boot.ms + 4000)) {
+      frameLog.endedMs = Math.round(now);
+      clearInterval(sampleTimer);
+    }
+  }
+  function logFrame(now) {
+    sample(now, true);
+    if (frameLog.endedMs === null) requestAnimationFrame(logFrame);
+  }
+  const sampleTimer = setInterval(() => sample(performance.now(), false), 16);
+  sample(performance.now(), false);
+  requestAnimationFrame(logFrame);
+
+  function frameReport() {
+    const [nav] = performance.getEntriesByType('navigation');
+    return {
+      ...frameLog,
+      boot: { ...boot },
+      transitions: { ...fades, countedForMs: Math.round(performance.now()), lean: settings.lean },
+      gmailTheme: local.get(KEYS.theme),
+      navigation: nav ? {
+        redirects: nav.redirectCount,
+        responseStartMs: Math.round(nav.responseStart),
+        domInteractiveMs: Math.round(nav.domInteractive),
+        loadMs: Math.round(nav.loadEventEnd),
+      } : null,
+      paints: performance.getEntriesByType('paint').map((entry) => [entry.name, Math.round(entry.startTime)]),
+    };
+  }
+  // @end-dev-only
+
+  // === Lean rendering =======================================================
+
+  // content.css makes every transition jump straight to its end. Gmail may be
+  // waiting for one to end before it tidies up, so each is also finished as
+  // soon as it starts, not left to run out its time unseen. Elements Gmail
+  // never animated are not touched.
+  document.addEventListener('transitionrun', (event) => {
+    const target = event.target;
+    if (!settings.lean || !target || typeof target.getAnimations !== 'function') return;
+    // A pseudo-element's transitions are only listed with its element's subtree.
+    for (const animation of target.getAnimations(event.pseudoElement ? { subtree: true } : {})) {
+      if ('transitionProperty' in animation && animation.playState !== 'finished') animation.finish();
+    }
+  }, true);
 
   // === Settings =============================================================
 
@@ -375,7 +538,7 @@
     const copy = make('button', '', 'Copy trace');
     const stop = make('button', '', 'Stop recording');
     buttons.append(nudge, save, copy, stop);
-    const noteLine = make('div', 'note', 'No mail content, addresses or typed text are recorded.');
+    const noteLine = make('div', 'note', 'No mail content, addresses, or typed text are recorded.');
     body.append(steps, buttons, noteLine);
     card.append(head, state, body);
     shadow.append(style, card);
@@ -797,6 +960,7 @@
       visible: document.visibilityState,
       inboxDrawn: Boolean(drawn),
       window: [window.innerWidth, window.innerHeight],
+      loading: frameReport(),
       dark: typeof globalThis.GMT_DARK === 'function' ? globalThis.GMT_DARK() : null,
     };
   }
@@ -817,7 +981,7 @@
       if (typeof globalThis.GMT_DARK !== 'function' || !document.querySelector('tr.zA')) return;
       api.runtime.sendMessage({
         type: 'gmt:dev:page',
-        report: { loadedMsAgo: Math.round(performance.now()), window: [window.innerWidth, window.innerHeight], dark: globalThis.GMT_DARK() },
+        report: { loadedMsAgo: Math.round(performance.now()), window: [window.innerWidth, window.innerHeight], loading: frameReport(), dark: globalThis.GMT_DARK() },
       }).catch(() => {});
     }, 12000);
     setInterval(() => {
@@ -846,6 +1010,9 @@
       recording: isRecording,
       settings,
       boot: { ...boot },
+      // @dev-only
+      loading: frameReport(),
+      // @end-dev-only
       gmailTheme: local.get(KEYS.theme),
       interactions: summarise(interactions),
       syncs: summariseSyncs(),

@@ -5,12 +5,15 @@
  * removes it as soon as the loading screen is gone, so none of this touches
  * the real Gmail UI or its theme.
  *
+ * gmt-boot="dim" darkens the page only: the loading screen is already dark,
+ * because something else darkened it, and inverting it would turn it white.
+ *
  * Gmail's loading screen is a full-size white #loading overlay. Inverting it
  * (rather than recolouring it) keeps the logo animation's white masks correct:
  * white becomes #121212 and the brand colours keep their hue. The screen is
  * pinned to the light scheme first so its default black text inverts to light.
  */
-html[gmt-boot="dark"] {
+html[gmt-boot] {
   background-color: #121212 !important;
 }
 
@@ -20,15 +23,31 @@ html[gmt-boot="dark"] [gmt-overlay] {
   filter: invert(0.93) hue-rotate(180deg) !important;
 }
 
+/* Nothing in the loading screen may fade from one look to the other. With a
+   transition, however short, the first frame after a change still shows the
+   old look: for that frame the screen would be inverted the wrong way, and
+   white. */
+html[gmt-boot] :is(#loading, [gmt-overlay]),
+html[gmt-boot] :is(#loading, [gmt-overlay]) *,
+html[gmt-boot] :is(#loading, [gmt-overlay]) *::before,
+html[gmt-boot] :is(#loading, [gmt-overlay]) *::after {
+  transition-property: none !important;
+}
+
 /*
  * Lean rendering.
  *
- * 1ms rather than 0 so transitionend still fires for any code waiting on it.
+ * A transition Gmail starts jumps straight to its end (step-start), and
+ * content.js finishes it there and then, so code waiting for it to end is
+ * told at once. Nothing here gives a transition to an element that had none:
+ * doing that (a 1 ms duration on everything, as this once did) makes the
+ * browser run a transition for every style change on the page, each a frame
+ * late and with events of its own.
  */
 html[gmt-lean] *,
 html[gmt-lean] *::before,
 html[gmt-lean] *::after {
-  transition-duration: 1ms !important;
+  transition-timing-function: step-start !important;
   transition-delay: 0s !important;
   scroll-behavior: auto !important;
 }
@@ -49,8 +68,8 @@ html[gmt-lean] *::after {
  * slight loss of contrast. Gmail's icons are pictures too, but dark ones made
  * for a white page, so those stay inverted.
  */
-/* None of these may fade in: with a transition, even the 1 ms one that lean
-   rendering leaves, the first frame painted would still be the old look. */
+/* None of these may fade in: with a transition, however short, the first
+   frame painted would still be the old look. */
 [gmt-dm],
 [gmt-dm="path"] > :not([gmt-dm]) {
   transition-property: none !important;

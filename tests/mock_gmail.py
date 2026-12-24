@@ -304,8 +304,8 @@ body.wrapped #btnwrap::before{content:"";position:absolute;inset:0;background:#f
 #editor{min-height:150px;padding:8px 0;background:#ffffff}
 #sendbtn{display:inline-block;background:#0b57d0;color:#ffffff;padding:8px 20px;border-radius:18px;margin:8px}
 /* ?upgrade=1: Gmail's top bar, with a grey status button, the filled
-   Upgrade button and the account's initial. ?upgrade=plain is the same with
-   no classes, no link and another language. */
+   Upgrade button, and the account's initial. ?upgrade=plain is the same with
+   no classes, no link, and another language. */
 #topbar{position:fixed;top:0;left:420px;right:0;height:64px;display:flex;align-items:center;justify-content:flex-end;gap:12px;padding-right:12px}
 #status{background:#2d2f31;color:#e3e3e3;padding:8px 14px;border-radius:18px}
 #statusdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#1e8e3e;margin-right:6px}
@@ -500,6 +500,14 @@ PICTURES = {
 
 LOADING_CSS = "#loading{position:absolute;width:100%;height:100%;z-index:1000;background-color:#fff}"
 LOADING_HTML = '<div id="loading"><div class="msg" style="text-align:center;margin-top:56px;font-weight:bold">Loading Gmail&hellip;</div></div>'
+# ?early=dark: another dark-mode extension at work. While it starts it paints
+# every element dark, and a little later takes that away again. That is timed
+# to fall after /slow.js has let the page go, when frames are being drawn.
+EARLY_DARK = (
+    '<style id="otherdark">html,body,body *{background-color:#181a1b!important}</style>'
+    "<script>setTimeout(() => { document.getElementById('otherdark').remove(); window.__earlyDarkGone = true; }, 1500);</script>"
+)
+
 # Same screen under a different id, for the fallback detection.
 SPLASH_CSS = "#splash{position:fixed;inset:0;z-index:1000;background-color:#fff}"
 SPLASH_HTML = '<div id="splash"><div style="text-align:center;margin-top:56px">Loading&hellip;</div></div>'
@@ -612,6 +620,8 @@ class Handler(BaseHTTPRequestHandler):
                 page = page.replace("__LOADING_CSS__", SPLASH_CSS).replace("__LOADING_HTML__", SPLASH_HTML)
             else:
                 page = page.replace("__LOADING_CSS__", LOADING_CSS).replace("__LOADING_HTML__", LOADING_HTML)
+            if "early=dark" in url.query:
+                page = page.replace("</head>", EARLY_DARK + "</head>")
             for row in ("r1", "r2"):
                 page = page.replace(f"__STAR_{row}__", " T-KT-Jp" if STARS.get(row) else "")
             return self._send(page)
