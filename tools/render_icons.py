@@ -2,7 +2,7 @@
 
     python tools/render_icons.py
 
-Needs Firefox, geckodriver and the selenium package, as the tests do. The
+Needs Firefox, geckodriver, and the selenium package, as the tests do. The
 browser draws the SVG onto a canvas of each size, which keeps the corners
 transparent.
 """

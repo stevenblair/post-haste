@@ -62,7 +62,7 @@
   const events = [];
   let dropped = 0;
   let ids = 0;
-  // Id of the timer, request or input whose callback is running now; 0 if unknown.
+  // Id of the timer, request, or input whose callback is running now; 0 if unknown.
   let cause = 0;
   // Set while a real unload step is being dispatched.
   let phase = '';

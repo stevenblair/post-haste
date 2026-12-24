@@ -1,6 +1,6 @@
 # Post Haste
 
-A Firefox extension that makes Gmail quicker to load, to use and to leave.
+A Firefox extension that makes Gmail quicker to load, to use, and to leave.
 Firefox 140 or later.
 
 Not affiliated with or endorsed by Google. Gmail is a trademark of Google LLC.
@@ -10,9 +10,9 @@ Not affiliated with or endorsed by Google. Gmail is a trademark of Google LLC.
 | Problem in Gmail | Fix |
 | --- | --- |
 | White loading screen in dark mode | Darkened before the first paint. |
-| White messages, compose box and pop-ups in the dark theme | Darkened, with pictures kept as they are and text kept readable. |
+| White messages, compose box, and pop-ups in the dark theme | Darkened, with pictures kept as they are and text kept readable. |
 | Laggy interface | Transitions and smooth scrolling removed. |
-| Changes saved slowly | Read flags, stars and the like reach Google in a fraction of a second. With an ad blocker on, Gmail can otherwise hold them for 30 seconds or more. |
+| Changes saved slowly | Read flags, stars, and the like reach Google in a fraction of a second. With an ad blocker on, Gmail can otherwise hold them for 30 seconds or more. |
 | "Leave page?" prompt on closing the tab | A change still being sent is finished after the tab closes. The prompt appears only if something would be lost. |
 | Upgrade button in the top bar | Hidden, and its colours given to the Compose button. |
 

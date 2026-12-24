@@ -1,7 +1,7 @@
 // Sync accelerator and close-prompt guard.
 //
 // Runs in Gmail's own JavaScript world (world: MAIN) at document_start, before
-// any Gmail code, so it can wrap the timers, requests and beforeunload
+// any Gmail code, so it can wrap the timers, requests, and beforeunload
 // handlers Gmail uses.
 //
 // What this is built on (from a trace of the real page, see README):

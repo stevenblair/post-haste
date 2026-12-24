@@ -1023,7 +1023,7 @@
   };
 
   // Whether what is at a point in the top bar is, or is inside, a filled,
-  // coloured button. No role or tag is asked for: its size, its fill and its
+  // coloured button. No role or tag is asked for: its size, its fill, and its
   // text are what make it one.
   function upgradeAround(hit) {
     const chain = [];
@@ -1165,7 +1165,7 @@
   };
 
   // With the button hidden, what was wrapped around it can still take up
-  // room: a width, a margin or padding of its own. Each element up from the
+  // room: a width, a margin, or padding of its own. Each element up from the
   // button that is no bigger than a button's surroundings and now shows
   // nothing else is hidden too. Returns the ones hidden this time.
   function collapseShells(from) {
@@ -1258,8 +1258,8 @@
   }
 
   // What is in the top bar, for working out why a button was or was not
-  // taken for the Upgrade button: tags, classes, sizes and colours of
-  // whatever is the size of a button there. No text, labels or addresses.
+  // taken for the Upgrade button: tags, classes, sizes, and colours of
+  // whatever is the size of a button there. No text, labels, or addresses.
   function surveyTopBar() {
     const seen = new Set();
     const out = [];
@@ -1363,12 +1363,12 @@
 
   // --- pop-ups ---------------------------------------------------------------
 
-  // Gmail floats its lists of suggestions, menus and dialogs over the page,
+  // Gmail floats its lists of suggestions, menus, and dialogs over the page,
   // outside the window they belong to, and leaves them white in its dark
   // theme. A pop-up is recognised by what it is rather than by name: an
   // element positioned out of the flow of the page, smaller than the window,
   // that itself paints something light, and that holds no message, message
-  // list or compose box.
+  // list, or compose box.
   const NOT_A_POPUP = `${ROW}, ${BODY}, ${EDITOR}, [${MARK}]`;
   const popupReport = [];
 
@@ -1687,7 +1687,7 @@
   }
 
   // For the popup's readout, by way of content.js. The detail is about
-  // structure only: element names, class names and sizes, never mail text.
+  // structure only: element names, class names, and sizes, never mail text.
   globalThis.GMT_DARK = () => {
     for (const key of ['elements', 'shadowTrees', 'framesRead', 'framesClosed']) stats[key] = 0;
     const messages = [];
