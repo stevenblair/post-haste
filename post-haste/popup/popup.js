@@ -13,8 +13,10 @@
   const facts = document.getElementById('facts');
   const copyButton = document.getElementById('copy');
 
+  // @dev-only
   const recordButton = document.getElementById('record');
   const recordNote = document.getElementById('recordNote');
+  // @end-dev-only
 
   const CLOSE_NOTES = {
     smart:
@@ -221,10 +223,13 @@
       return;
     }
     render(lastReport);
+    // @dev-only
     recordButton.hidden = lastReport.recording;
     recordNote.hidden = lastReport.recording;
+    // @end-dev-only
   }
 
+  // @dev-only
   recordButton.addEventListener('click', async () => {
     try {
       await api.tabs.sendMessage(gmailTab.id, { type: 'gmt:record:start' });
@@ -233,6 +238,7 @@
     }
     window.close();
   });
+  // @end-dev-only
 
   copyButton.addEventListener('click', async () => {
     const report = {

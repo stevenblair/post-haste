@@ -4,7 +4,7 @@
 // any Gmail code, so it can wrap the timers, requests, and beforeunload
 // handlers Gmail uses.
 //
-// What this is built on (from a trace of the real page, see README):
+// What this is built on (from a trace of the real page):
 //
 //  - Gmail sends a change (a read flag, a star, an archive) as a POST to
 //    /sync/u/N/i/s whose JSON body has a non-null second element.
@@ -85,11 +85,15 @@
   const EMPTY_REPLY = ")]}'\n[]";
   const ADS_REPLY_TIMEOUT_MS = 8000;
 
-  // The trace recorder (tracer.js), if a recording is running. A recording
-  // must show Gmail as it is, so everything below stands back while it runs.
+  // True only while the trace recorder runs, which the development form alone
+  // has. A recording must show Gmail as it is, so everything below then
+  // stands back.
+  let recording = false;
+  // @dev-only
   const trace = window.__gmtTrace;
   delete window.__gmtTrace;
-  const recording = Boolean(trace && trace.on);
+  recording = Boolean(trace && trace.on);
+  // @end-dev-only
 
   const native = {
     setTimeout: window.setTimeout,
@@ -707,10 +711,12 @@
   // Gmail asked for the prompt.
   function want(record, message) {
     record.wanted = true;
+    // @dev-only
     if (record.probe) {
       if (message && !record.message) record.message = message;
       return;
     }
+    // @end-dev-only
     if (!record.verdict) {
       record.verdict = decide();
       stats.asked += 1;
@@ -734,7 +740,9 @@
         if (property === 'preventDefault') return () => want(record, '');
         if (property === 'returnValue') return record.message;
         if (property === 'defaultPrevented') return record.wanted;
+        // @dev-only
         if (property === 'isTrusted' && record.probe) return true;
+        // @end-dev-only
         const value = Reflect.get(target, property, target);
         return typeof value === 'function' ? value.bind(target) : value;
       },
@@ -764,9 +772,11 @@
     return event instanceof Event && event.type === 'beforeunload';
   }
 
+  // @dev-only
   function noteAnswer(record) {
     if (recording) trace.note('ask', { wanted: record.wanted, msg: record.message || undefined });
   }
+  // @end-dev-only
 
   function call(listener, self, argument) {
     if (typeof listener === 'function') return listener.call(self, argument);
@@ -779,7 +789,9 @@
       if (!isGuarded(event)) return call(listener, this, event);
       const record = recordFor(event);
       call(listener, this, shadowOf(event, record));
+      // @dev-only
       noteAnswer(record);
+      // @end-dev-only
       settle(event, record);
       return undefined;
     };
@@ -793,7 +805,9 @@
       const record = recordFor(event);
       const result = handler.call(this, shadowOf(event, record));
       if (result != null) want(record, typeof result === 'string' ? result : '');
+      // @dev-only
       noteAnswer(record);
+      // @end-dev-only
       return settle(event, record) ? result : undefined;
     };
   }
@@ -809,6 +823,7 @@
     );
   }
 
+  // @dev-only
   // Gmail's close handlers as currently registered, for ask().
   const liveListeners = new Set();
   let liveHandler = null;
@@ -824,6 +839,7 @@
     }
     trace.note('closeHandler', { how, src: text, s: trace.stack() });
   }
+  // @end-dev-only
 
   function wrapperFor(listener, create) {
     let wrapper = listenerWrappers.get(listener);
@@ -835,6 +851,7 @@
     return wrapper;
   }
 
+  // @dev-only
   // Asks Gmail's close handlers, outside any real unload, whether they would
   // want the prompt right now. Used by the recorder only: Gmail's handlers
   // count and log every call.
@@ -856,6 +873,7 @@
   }
 
   if (recording) trace.setProbe(ask);
+  // @end-dev-only
 
   // Defined on the window object itself, so listeners on every other target
   // keep going straight to the native method.
@@ -865,8 +883,10 @@
     value: function addEventListener(type, listener, options) {
       const target = this == null ? window : this;
       if (target === window && type === 'beforeunload' && isListener(listener)) {
+        // @dev-only
         if (!liveListeners.has(listener)) noteRegistration('addEventListener', listener);
         liveListeners.add(listener);
+        // @end-dev-only
         return native.windowAdd.call(target, type, wrapperFor(listener, true), options);
       }
       return native.windowAdd.call(target, type, listener, options);
@@ -880,7 +900,9 @@
       const target = this == null ? window : this;
       if (target === window && type === 'beforeunload' && isListener(listener)) {
         const wrapper = wrapperFor(listener, false);
+        // @dev-only
         liveListeners.delete(listener);
+        // @end-dev-only
         if (wrapper) return native.windowRemove.call(target, type, wrapper, options);
       }
       return native.windowRemove.call(target, type, listener, options);
@@ -912,12 +934,16 @@
       },
       set(handler) {
         if (typeof handler !== 'function') {
+          // @dev-only
           liveHandler = null;
+          // @end-dev-only
           descriptor.set.call(this, handler);
           return;
         }
+        // @dev-only
         liveHandler = handler;
         noteRegistration('onbeforeunload', handler);
+        // @end-dev-only
         const wrapper = wrapHandler(handler);
         handlerOriginals.set(wrapper, handler);
         stats.hooked += 1;

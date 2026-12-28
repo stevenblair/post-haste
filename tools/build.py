@@ -1,13 +1,13 @@
 """Builds the release form of the extension.
 
-The folder `post-haste/` is the development form: it also carries the
-self-test and reload-on-change loop described in the README, which need a
-background script and the `downloads` and `alarms` permissions. A release has
-none of that:
+The folder `post-haste/` is the development form: it also carries a recorder
+for studying how Gmail syncs, and the self-test and reload-on-change loop
+described in the README, which need a background script and the `downloads`
+and `alarms` permissions. A release has none of that:
 
-  - no `src/background.js` and no `dev.json`;
+  - no `src/background.js`, `src/tracer.js`, or `dev.json`;
   - `storage` as its only permission besides access to mail.google.com;
-  - no code between `// @dev-only` and `// @end-dev-only` lines.
+  - nothing between `@dev-only` and `@end-dev-only` comment lines.
 
     python tools/build.py
 
@@ -25,9 +25,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "post-haste"
 DIST = ROOT / "dist"
 
-DEV_ONLY_FILES = ("dev.json", "src/background.js")
+DEV_ONLY_FILES = ("dev.json", "src/background.js", "src/tracer.js")
 DEV_ONLY_PERMISSIONS = ("downloads", "alarms")
-OPEN, CLOSE = "// @dev-only", "// @end-dev-only"
+OPEN, CLOSE = ("// @dev-only", "<!-- @dev-only"), ("// @end-dev-only", "<!-- @end-dev-only")
+TEXT_FILES = (".js", ".css", ".html", ".json", ".svg")
 
 
 def strip_dev_blocks(text, name):
@@ -38,16 +39,16 @@ def strip_dev_blocks(text, name):
         mark = line.strip()
         if mark.startswith(OPEN):
             if inside:
-                raise ValueError(f"{name}: {OPEN} inside another block")
+                raise ValueError(f"{name}: @dev-only inside another block")
             inside = True
         elif mark.startswith(CLOSE):
             if not inside:
-                raise ValueError(f"{name}: {CLOSE} without {OPEN}")
+                raise ValueError(f"{name}: @end-dev-only without @dev-only")
             inside = False
         elif not inside:
             kept.append(line)
     if inside:
-        raise ValueError(f"{name}: {OPEN} is never closed")
+        raise ValueError(f"{name}: @dev-only is never closed")
     return "\n".join(kept)
 
 
@@ -60,17 +61,22 @@ def make_release(target):
     for name in DEV_ONLY_FILES:
         (target / name).unlink()
 
-    for script in target.rglob("*.js"):
-        text = script.read_text(encoding="utf-8")
-        if OPEN in text:
-            script.write_text(strip_dev_blocks(text, script.name), encoding="utf-8", newline="\n")
+    # Written with Unix line ends whatever the checkout has, so that the same
+    # source gives the same files on every system.
+    for file in target.rglob("*"):
+        if file.suffix in TEXT_FILES:
+            text = strip_dev_blocks(file.read_text(encoding="utf-8"), file.name)
+            file.write_text(text, encoding="utf-8", newline="\n")
 
     manifest_file = target / "manifest.json"
     manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
     del manifest["background"]
+    for entry in manifest["content_scripts"]:
+        entry["js"] = [name for name in entry["js"] if name not in DEV_ONLY_FILES]
     manifest["permissions"] = [p for p in manifest["permissions"] if p not in DEV_ONLY_PERMISSIONS]
     manifest_file.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
-    shutil.copy(ROOT / "LICENSE", target / "LICENSE")
+    licence = (ROOT / "LICENSE").read_text(encoding="utf-8")
+    (target / "LICENSE").write_text(licence, encoding="utf-8", newline="\n")
     return target
 
 

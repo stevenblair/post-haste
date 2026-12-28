@@ -740,6 +740,25 @@ def saved_trace(b):
     return files[0].read_text(encoding="utf-8")
 
 
+def test_release_has_no_recorder(b):
+    b.load()
+    b.popup_text()
+    b.open_popup()
+    assert not b.js("return !!document.getElementById('record')")
+    b.driver.switch_to.window(b.gmail_tab)
+    # A flag left behind by the development form does nothing.
+    b.js("localStorage.setItem('gmt:record', '1')")
+    b.load()
+    assert not b.js("return !!document.querySelector('gmt-recorder')")
+    b.js("localStorage.removeItem('gmt:record')")
+    release = OUT / "extension-release"
+    assert not (release / "src" / "tracer.js").exists()
+    for file in [*release.rglob("*.js"), *release.rglob("*.html"), release / "manifest.json"]:
+        text = file.read_text(encoding="utf-8")
+        for word in ("tracer", "gmtTrace", "gmt:record", "gmt:trace", "dev-only"):
+            assert word not in text, f"{word} in {file.name}"
+
+
 def test_nudge_lab_finds_what_releases_a_held_change(b):
     b.load("stall=1")
     start_recording(b)
@@ -1453,8 +1472,7 @@ TESTS = [
     test_smart_close_hands_off_an_in_flight_change,
     test_smart_close_asks_when_a_change_is_not_on_the_wire,
     test_gmail_mode_changes_nothing,
-    test_sync_trace_recording,
-    test_nudge_lab_finds_what_releases_a_held_change,
+    test_release_has_no_recorder,
     test_held_first_change_is_released,
     test_blocked_ads_request_no_longer_holds_up_sync,
     test_ads_reply_is_passed_on_when_not_blocked,
@@ -1470,6 +1488,13 @@ TESTS = [
     test_dark_popups,
     test_dark_large_messages,
     test_upgrade_button_is_hidden_and_compose_takes_its_colours,
+]
+
+
+# The trace recorder is in the development form only.
+DEVELOPMENT_TESTS = [
+    test_sync_trace_recording,
+    test_nudge_lab_finds_what_releases_a_held_change,
 ]
 
 
@@ -1583,13 +1608,26 @@ def main():
             return check_development_loop(port)
         finally:
             server.shutdown()
-    browser = Browser(port)
+    failed = run(TESTS, only, port)
+    failed += run(DEVELOPMENT_TESTS, only, port, development=True)
+    if not only:
+        failed += check_development_loop(port)
+    server.shutdown()
+    print(f"\n{failed} failed" if failed else "\nall passed")
+    return 1 if failed else 0
+
+
+def run(tests, only, port, development=False):
+    """Runs tests in one browser with the release, or the development form
+    with its loop off. Returns how many failed."""
+    tests = [test for test in tests if not only or any(word in test.__name__ for word in only)]
+    if not tests:
+        return 0
+    browser = Browser(port, extension_copy("recorder", {"dev": False}) if development else None)
     failed = 0
     try:
         print("Firefox", browser.driver.capabilities.get("browserVersion"))
-        for test in TESTS:
-            if only and not any(word in test.__name__ for word in only):
-                continue
+        for test in tests:
             try:
                 browser.driver.switch_to.window(browser.gmail_tab)
                 browser.set_settings(**DEFAULTS)
@@ -1605,11 +1643,7 @@ def main():
                     pass
     finally:
         browser.quit()
-    if not only:
-        failed += check_development_loop(port)
-    server.shutdown()
-    print(f"\n{failed} failed" if failed else "\nall passed")
-    return 1 if failed else 0
+    return failed
 
 
 if __name__ == "__main__":

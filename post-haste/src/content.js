@@ -16,8 +16,10 @@
     mirror: 'gmt:settings',
     theme: 'gmt:gmailDark',
     closeLog: 'gmt:closeLog',
+    // @dev-only
     record: 'gmt:record',
     trace: 'gmt:trace',
+    // @end-dev-only
   };
 
   // Gmail's own localStorage: the only store readable synchronously at
@@ -440,6 +442,7 @@
   window.addEventListener('mouseup', dropRealClick, true);
   window.addEventListener('click', dropRealClick, true);
 
+  // @dev-only
   // === Sync trace recorder ==================================================
   //
   // tracer.js does the recording inside Gmail's page; this is its switch and
@@ -630,6 +633,7 @@
       buildRecorderPanel();
     }
   }
+  // @end-dev-only
 
   // === Measurements for the popup ===========================================
 
@@ -1001,13 +1005,17 @@
   }
 
   api.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    // @dev-only
     if (message && message.type === 'gmt:record:start') {
       startRecording();
       return;
     }
+    // @end-dev-only
     if (!message || message.type !== 'gmt:diagnostics') return;
     sendResponse({
+      // @dev-only
       recording: isRecording,
+      // @end-dev-only
       settings,
       boot: { ...boot },
       // @dev-only

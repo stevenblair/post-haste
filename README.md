@@ -69,6 +69,8 @@ nothing else.
 ## Development
 
 Load `post-haste/manifest.json` as the temporary add-on to work on the code.
+This form also has a **Record a sync trace** button, for studying how Gmail
+saves changes. Releases leave it out.
 
 - **Build:** `python tools/build.py` writes the release to `dist/`, leaving
   out the development-only code and permissions.

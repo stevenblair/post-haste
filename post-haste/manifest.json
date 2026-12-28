@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Post Haste",
-  "version": "0.10.5",
+  "version": "0.10.6",
   "description": "Dark loading screen, dark messages and compose, leaner rendering, and no needless \"Leave page?\" prompt for the Gmail web interface.",
   "icons": {
     "48": "icons/icon-48.png",
@@ -59,7 +59,7 @@
   },
   "browser_specific_settings": {
     "gecko": {
-      "id": "post-haste@stevenblair.github.io",
+      "id": "{f55b9183-20b3-4ad2-a215-71c41cb183ee}",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": [
