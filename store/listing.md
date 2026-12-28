@@ -25,6 +25,8 @@ Post Haste collects no data. It runs only on mail.google.com and contacts nobody
 
 Most of Gmail's slowness is its own code, which an extension cannot speed up. Google also changes Gmail without notice, so a feature may stop working until it is updated.
 
+Found a problem? Open an issue on the support site and paste what "Copy diagnostics" in the toolbar popup gives you. Issues are public, so please leave out screenshots and text of your mail.
+
 Not affiliated with or endorsed by Google. Gmail is a trademark of Google LLC.
 
 ## Other fields
@@ -36,7 +38,8 @@ Not affiliated with or endorsed by Google. Gmail is a trademark of Google LLC.
 | Platforms | Firefox for desktop only |
 | Privacy policy | None: no data is collected |
 | Requires payment | No |
-| Support contact | **To decide.** This is public. GitHub issues work only once the repository is public. |
+| Support website | https://github.com/stevenblair/post-haste/issues (make the repository public first) |
+| Support email | Leave empty |
 
 ## Screenshots
 
