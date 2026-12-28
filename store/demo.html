@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<!-- A made-up mailbox for the store screenshots. Every name, address, and
+     message is invented. It is not Gmail: it has the parts of Gmail's dark
+     theme that the extension works on, which screenshots.py then darkens
+     with the real extension. -->
+<html lang="en"><head><meta charset="utf-8"><title>Demo mailbox</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font:14px/20px "Segoe UI",Roboto,Arial,sans-serif}
+body{background:#111111;color:#e3e3e3}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#top{position:absolute;inset:0 0 auto;height:64px;display:flex;align-items:center;padding:0 16px;gap:16px}
+#brand{width:216px;display:flex;align-items:center;gap:16px;font-size:20px;color:#c4c7c5}
+#search{width:560px;height:46px;border-radius:23px;background:#282a2c;color:#a8abb0;display:flex;align-items:center;gap:14px;padding:0 18px;font-size:15px}
+#right{margin-left:auto;display:flex;align-items:center;gap:14px;color:#c4c7c5}
+#upgrade{background:#0842a0;color:#d3e3fd;padding:10px 24px;border-radius:20px;font-weight:600}
+#account{width:34px;height:34px;border-radius:50%;background:#5b6b3a;color:#fff;text-align:center;line-height:34px;font-weight:600}
+#nav{position:absolute;left:0;top:64px;width:248px;bottom:0;padding:8px 12px}
+.T-I-KE{display:inline-flex;align-items:center;gap:12px;background:#ffffff;color:#3c4043;border-radius:16px;height:56px;padding:0 24px 0 18px;margin:0 0 16px 4px;font-weight:600}
+.nav{display:flex;align-items:center;gap:16px;height:32px;padding:0 14px;border-radius:16px;color:#c4c7c5}
+.nav b{margin-left:auto;font-size:12px}
+.nav.on{background:#3b4252;color:#e8eefc;font-weight:600}
+#main{position:absolute;left:248px;top:64px;right:16px;bottom:16px;border-radius:16px;overflow:hidden;background:#1b1b1b}
+.bar{height:48px;display:flex;align-items:center;gap:26px;padding:0 20px;color:#a8abb0}
+.bar span{margin-left:auto;font-size:12px}
+#list{border-collapse:collapse;width:100%;table-layout:fixed}
+#list tr{height:40px;border-top:1px solid #2b2d2f;color:#a8abb0;background:#1b1b1b}
+#list tr.new{color:#e3e3e3;background:#222426;font-weight:600}
+#list td{padding:0;white-space:nowrap}
+#list td:nth-child(1){width:90px;padding-left:20px}
+#list td:nth-child(2){width:190px}
+#list td:nth-child(3){overflow:hidden;text-overflow:ellipsis}
+#list td:nth-child(4){width:90px;text-align:right;padding-right:20px;font-size:12px}
+#list i{font-style:normal;font-weight:400;color:#8e9196}
+.marks{display:flex;gap:14px}
+.star.on{fill:#f2c04c;stroke:#f2c04c}
+/* An open conversation: Gmail's dark theme leaves this part white. */
+#pane{position:absolute;inset:48px 0 0;background:#ffffff;color:#222222;padding:14px 28px 0 72px}
+#subject{font-size:22px;line-height:30px;font-weight:400;margin:0 0 14px;color:#1f1f1f}
+#subject span{font-size:12px;background:#dddddd;color:#444746;border-radius:4px;padding:2px 6px;margin-left:10px;vertical-align:middle}
+#from{display:flex;align-items:center;gap:8px;color:#5e5e5e;font-size:12px;margin-bottom:12px}
+#from img{margin-left:-52px;margin-right:4px}
+#from b{color:#1f1f1f;font-size:14px}
+#from span{margin-left:auto}
+#compose{position:absolute;right:28px;bottom:0;width:540px;height:540px;background:#ffffff;color:#222222;border-radius:10px 10px 0 0;overflow:hidden;box-shadow:0 8px 10px 1px rgba(0,0,0,.14),0 3px 14px 2px rgba(0,0,0,.12)}
+#compose .title{background:#f2f6fc;color:#041e49;font-weight:600;padding:10px 16px}
+#compose .line{display:flex;gap:10px;align-items:center;margin:0 16px;height:38px;border-bottom:1px solid #e3e5e8;color:#5f6368}
+#compose input{flex:1;border:0;outline:0;background:#ffffff;color:#222222;font:inherit}
+#editor{height:340px;margin:12px 16px 0;outline:0;background:#ffffff}
+#send{display:inline-block;margin:6px 16px;background:#0b57d0;color:#ffffff;border-radius:18px;padding:8px 24px;font-weight:600}
+#suggest{position:absolute;width:360px;background:#ffffff;color:#202124;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.2);padding:6px 0;z-index:9}
+.sug{display:flex;gap:12px;align-items:center;padding:7px 14px;line-height:18px}
+.sug.on{background:#eceff3}
+.sug small{display:block;color:#5f6368}
+</style></head>
+<body>
+<div id="top">
+  <div id="brand"><svg width="22" height="22"><path d="M3 6h16M3 11h16M3 16h16"/></svg>Demo mailbox</div>
+  <div id="search"><svg width="20" height="20"><circle cx="9" cy="9" r="6"/><path d="M14 14l4 4"/></svg>Search mail</div>
+  <div id="right"><div id="slot"><div id="upgrade">Upgrade</div></div>
+    <svg width="22" height="22"><circle cx="11" cy="11" r="3"/><path d="M11 2v3M11 17v3M2 11h3M17 11h3M4.6 4.6l2.1 2.1M15.3 15.3l2.1 2.1M4.6 17.4l2.1-2.1M15.3 6.7l2.1-2.1"/></svg>
+    <div id="account">A</div></div>
+</div>
+<div id="nav">
+  <div class="T-I T-I-KE L3" gh="cm" role="button"><svg width="22" height="22"><path d="M4 18l1-4L15 4l3 3L8 17z"/></svg>Compose</div>
+  <div class="nav on">Inbox<b>4</b></div><div class="nav">Starred</div><div class="nav">Snoozed</div>
+  <div class="nav">Sent</div><div class="nav">Drafts<b>1</b></div><div class="nav">Archive</div>
+</div>
+<div id="main" role="main">
+  <div class="bar"><svg width="18" height="18"><rect x="2" y="2" width="14" height="14" rx="2"/></svg><svg width="18" height="18"><path d="M15 9a6 6 0 1 1-2-4.500M15 2v4h-4"/></svg><span>1–14 of 14</span></div>
+  <table id="list"><tbody></tbody></table>
+</div>
+<script>
+const STAR = 'M9 2l2.100 4.600 5 .5-3.800 3.300 1.200 4.900L9 12.700 4.500 15.300l1.200-4.900L1.900 7.100l5-.5z';
+// new?, starred?, from, subject, snippet, when
+const MAIL = [
+  [1, 0, 'Fern & Field', 'Your weekend planting guide', 'Three easy jobs for a mild Saturday', '09:42'],
+  [1, 1, 'Maya Torres', 'Hill walk on Sunday?', 'Forecast looks clear until about three', '09:15'],
+  [1, 0, 'Northside Library', 'Your reservation is ready', 'Collect it from the front desk by Friday', '08:50'],
+  [1, 0, 'Oakley Cycles', 'Service complete', 'New brake pads fitted and the gears adjusted', '08:31'],
+  [0, 0, 'Jonas Lindqvist', 'Re: Draft agenda', 'Looks good, I added one item at the end', 'Yesterday'],
+  [0, 1, 'Community Choir', 'Spring concert rehearsal times', 'Please arrive ten minutes early', 'Yesterday'],
+  [0, 0, 'Harbour Bakery', 'This week: seeded rye', 'Order by Thursday for Saturday collection', 'Yesterday'],
+  [0, 0, 'Amira Haddad', 'Photos from the workshop', 'The one with the lanterns came out best', '2 Mar'],
+  [0, 0, 'Tidewater Trains', 'Your journey on 14 March', 'Coach C, seat 22, by the window', '2 Mar'],
+  [0, 0, 'Pixel & Paper', 'Proofs ready to check', 'Two versions, one with the wider margin', '1 Mar'],
+  [0, 1, 'Theo Marsh', 'Recipe you asked for', 'The trick is to rest the dough overnight', '1 Mar'],
+  [0, 0, 'Greenway Council', 'Path works near the river', 'The east side stays open throughout', '28 Feb'],
+  [0, 0, 'Lena Okafor', 'Book club: next choice', 'Votes are in and it was close', '27 Feb'],
+  [0, 0, 'Summit Outdoor', 'Boots back in stock', 'Your size is available again', '26 Feb'],
+];
+document.querySelector('#list tbody').innerHTML = MAIL.map(([fresh, star, from, subject, text, when]) => `
+  <tr class="zA ${fresh ? 'new' : ''}"><td><div class="marks"><svg width="18" height="18"><rect x="2" y="2" width="14" height="14" rx="2"/></svg><svg class="star ${star ? 'on' : ''}" width="18" height="18"><path d="${STAR}"/></svg></div></td>
+  <td>${from}</td><td>${subject} <i>&nbsp;–&nbsp; ${text}</i></td><td>${when}</td></tr>`).join('');
+
+const picture = (body, w, h) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`)}`;
+const face = (letter, colour) => picture(`<circle cx="20" cy="20" r="20" fill="${colour}"/><text x="20" y="27" font-family="Segoe UI,Arial" font-size="19" fill="#fff" text-anchor="middle">${letter}</text>`, 40, 40);
+const garden = picture('<rect width="640" height="190" fill="#9fd3e8"/><circle cx="530" cy="52" r="28" fill="#ffd45e"/>'
+  + '<path d="M0 130Q150 60 320 115T640 95V190H0z" fill="#6fae5c"/><path d="M0 155Q200 105 400 150T640 140V190H0z" fill="#3f7d44"/>'
+  + [70, 130, 190, 255, 330, 400, 470, 545].map((x, i) => `<path d="M${x} 178v-30" stroke="#24552d" stroke-width="4"/><circle cx="${x}" cy="${144 - (i % 3) * 5}" r="11" fill="${['#e4572e', '#f3a712', '#d64f8c'][i % 3]}"/>`).join(''), 640, 190);
+
+window.openMessage = () => {
+  const pane = document.createElement('div');
+  pane.id = 'pane';
+  pane.innerHTML = `<h2 id="subject">Your weekend planting guide<span>Inbox</span></h2>
+    <div id="from"><img src="${face('F', '#3f7d44')}" width="40" height="40"><b>Fern &amp; Field</b> &lt;hello@fernandfield.example&gt;<span>09:42</span></div>
+    <div class="wrap"><div class="a3s"><div style="max-width:660px;color:#333333;font-size:15px;line-height:23px">
+      <img src="${garden}" width="640" height="190" style="border-radius:8px;display:block">
+      <h1 style="font-size:24px;line-height:32px;font-weight:600;color:#1d5c2a;margin:18px 0 6px">Three easy jobs for a mild Saturday</h1>
+      <p style="margin:0 0 14px">The soil is warming up, and an hour outside now saves a whole weekend in May. Start with <a href="#guide" style="color:#0b57d0">the short checklist</a>, then pick whichever job suits your patch.</p>
+      <table style="border-collapse:separate;border-spacing:0 6px;width:640px"><tr><td style="background:#f1f6ee;color:#28492c;padding:10px 14px;border-left:4px solid #3f7d44"><b>1. Sow hardy annuals</b><br>Cornflowers and poppies like a cool start, so scatter them now and rake them in lightly.</td></tr>
+      <tr><td style="background:#fff5e3;color:#5c4310;padding:10px 14px;border-left:4px solid #f3a712"><b>2. Feed the roses</b><br>A handful for each plant, raked in and watered well, sets them up for the summer.</td></tr></table>
+      <p style="margin:14px 0"><a href="#more" style="display:inline-block;background:#1d5c2a;color:#ffffff;text-decoration:none;border-radius:6px;padding:9px 20px;font-weight:600">Read the guide</a></p>
+    </div></div></div>`;
+  document.getElementById('main').append(pane);
+};
+window.openCompose = () => {
+  const box = document.createElement('div');
+  box.id = 'compose';
+  box.innerHTML = `<div class="title">New message</div><div role="dialog"><div class="line">To<input id="to"></div><div class="line"><input value="Hill walk on Sunday"></div>
+    <div id="editor" contenteditable="true" role="textbox"><div>Hi both,</div><br><div>Shall we meet at the car park at ten? I will bring the map, a flask, and something from the bakery.</div><br><div>If it rains, we can do the river path instead.</div></div><span id="send">Send</span></div>`;
+  document.body.append(box);
+  document.getElementById('to').addEventListener('input', (event) => {
+    document.getElementById('suggest')?.remove();
+    const place = event.target.getBoundingClientRect();
+    const list = document.createElement('div');
+    list.id = 'suggest';
+    list.style.cssText = `left:${place.left}px;top:${place.bottom + 8}px`;
+    list.innerHTML = [['Maya Torres', 'maya@example.com', '#b3541e'], ['Marcus Webb', 'marcus@example.com', '#35618e']]
+      .map(([name, address, colour], i) => `<div class="sug ${i ? '' : 'on'}"><img src="${face('M', colour)}" width="32" height="32"><div><b>${name}</b><small>${address}</small></div></div>`).join('');
+    document.body.append(list);
+  });
+};
+window.__ready = true;
+</script>
+</body></html>

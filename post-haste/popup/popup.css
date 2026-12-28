@@ -62,17 +62,23 @@ legend {
   margin-bottom: 6px;
 }
 
+/* A menu too wide to sit beside its label goes on a line of its own. */
 .row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 4px 10px;
 }
 
 .row select {
-  min-width: 0;
-  max-width: 190px;
+  max-width: 100%;
   font: inherit;
+}
+
+.note + .row,
+.check + .row {
+  margin-top: 10px;
 }
 
 .check {

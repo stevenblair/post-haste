@@ -529,6 +529,23 @@ def test_popup_reports_the_tab(b):
     assert "Gmail asked 0×" in text
 
 
+def test_popup_text_is_not_cut_off(b):
+    b.open_popup()
+    b.js("document.body.style.width = '340px'")
+    cut = b.js("""
+        return [...document.querySelectorAll('select')].filter((select) => {
+          const copy = select.cloneNode(true);
+          copy.style.cssText = 'position:absolute;max-width:none;width:max-content';
+          select.parentElement.append(copy);
+          const needs = copy.getBoundingClientRect().width;
+          copy.remove();
+          return select.getBoundingClientRect().width < needs - 1;
+        }).map((select) => select.name)""")
+    wide = b.js("return [...document.querySelectorAll('form *')].filter((e) => e.getBoundingClientRect().right > 325).map((e) => e.outerHTML.slice(0, 80))")
+    b.driver.switch_to.window(b.gmail_tab)
+    assert not cut and not wide, (cut, wide)
+
+
 def send_delays(b):
     return b.js("return window.__sends.map((sent, i) => Math.round(sent - window.__clicks[i]))")
 
@@ -1198,6 +1215,31 @@ def test_dark_messages_follow_gmail_and_the_setting(b):
     assert darkest < 0.06 and lightest > 0.25, "controls are still dark after the pane changed"
 
 
+def test_dark_theme_drawn_late_is_noticed_quickly(b):
+    """A message or compose window that is there before Gmail's dark theme is
+    must not stay white until the next five-second look."""
+    for query, action, wanted in (
+        ("view=conv&theme=light", "", "#b1[gmt-dm=body]"),
+        ("view=conv&theme=light", "document.getElementById('open-compose').click();", "#composewin[gmt-dm]"),
+    ):
+        b.load(query)
+        b.js(action + """
+            const wanted = arguments[0];
+            window.__took = null;
+            setTimeout(() => {
+              const drawn = performance.now();
+              document.body.className = 'dark';
+              const look = () => {
+                if (document.querySelector(wanted)) window.__took = performance.now() - drawn;
+                else requestAnimationFrame(look);
+              };
+              look();
+            }, 150);""", wanted)
+        took = b.wait_js("return window.__took", what=f"{wanted} dark")
+        print(f"    {wanted}: dark {took:.0f} ms after the theme")
+        assert took < 500, (wanted, took)
+
+
 def test_dark_message_survives_gmail_showing_it_again(b):
     # A copy of the message element, marks included, with fresh content.
     open_conversation(b)
@@ -1468,6 +1510,7 @@ TESTS = [
     test_instant_open_falls_back_when_early_click_is_ignored,
     test_instant_open_off_by_default,
     test_popup_reports_the_tab,
+    test_popup_text_is_not_cut_off,
     test_send_timer_is_found_and_shortened,
     test_smart_close_hands_off_an_in_flight_change,
     test_smart_close_asks_when_a_change_is_not_on_the_wire,
@@ -1483,6 +1526,7 @@ TESTS = [
     test_dark_pane_on_screen,
     test_dark_compose_never_touches_what_is_typed,
     test_dark_messages_follow_gmail_and_the_setting,
+    test_dark_theme_drawn_late_is_noticed_quickly,
     test_dark_message_survives_gmail_showing_it_again,
     test_dark_compose_button,
     test_dark_popups,

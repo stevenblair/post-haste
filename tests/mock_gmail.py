@@ -306,7 +306,8 @@ body.wrapped #btnwrap::before{content:"";position:absolute;inset:0;background:#f
 /* ?upgrade=1: Gmail's top bar, with a grey status button, the filled
    Upgrade button, and the account's initial. ?upgrade=plain is the same with
    no classes, no link, and another language. */
-#topbar{position:fixed;top:0;left:420px;right:0;height:64px;display:flex;align-items:center;justify-content:flex-end;gap:12px;padding-right:12px}
+/* z-index: Gmail's message pane is below its top bar, never over it. */
+#topbar{position:fixed;z-index:1;top:0;left:420px;right:0;height:64px;display:flex;align-items:center;justify-content:flex-end;gap:12px;padding-right:12px}
 #status{background:#2d2f31;color:#e3e3e3;padding:8px 14px;border-radius:18px}
 #statusdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#1e8e3e;margin-right:6px}
 /* ?upgrade=modern: no role, the fill painted by a ::before, and colours the

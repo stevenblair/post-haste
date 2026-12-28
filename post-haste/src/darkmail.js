@@ -229,12 +229,17 @@
 
   let themeDark = false;
   let themeCheckedAt = -Infinity;
+  // While Gmail is still loading, "not dark" may only mean "not drawn yet",
+  // so that answer is soon out of date.
+  const LOADING_MS = 30000;
+  const LOADING_LOOK_MS = 100;
+  const THEME_LOOK_MS = 2000;
 
   // Whether the rest of Gmail is on a dark theme, judged by what is behind
   // the message list and the edges of the window.
   function gmailIsDark() {
     const now = performance.now();
-    if (now - themeCheckedAt < 2000) return themeDark;
+    if (now - themeCheckedAt < (themeDark || now > LOADING_MS ? THEME_LOOK_MS : LOADING_LOOK_MS)) return themeDark;
     const probes = [
       document.querySelector(ROW),
       document.elementFromPoint(4, window.innerHeight - 4),
@@ -1551,9 +1556,23 @@
     }
   }
 
+  // A message or compose window that is there before Gmail's theme is would
+  // otherwise stay white until the next look every 5 s.
+  let themeTimer = 0;
+  function awaitTheme() {
+    if (themeTimer || mode !== 'auto' || performance.now() > LOADING_MS) return;
+    if (!document.querySelector(`${BODY}, ${EDITOR}`)) return;
+    themeTimer = setTimeout(() => {
+      themeTimer = 0;
+      if (document.visibilityState === 'visible' && wanted()) scan();
+      else awaitTheme();
+    }, LOADING_LOOK_MS);
+  }
+
   function scan() {
     tendUpgrade();
     if (!wanted()) {
+      awaitTheme();
       if (document.querySelector(`[${MARK}]`)) undoAll();
       tendComposeButton();
       return;

@@ -38,10 +38,11 @@ Not affiliated with or endorsed by Google. Gmail is a trademark of Google LLC.
 | Requires payment | No |
 | Support contact | **To decide.** This is public. GitHub issues work only once the repository is public. |
 
-## Screenshots to take
+## Screenshots
 
-1280 × 800, from an account with no private mail in it:
+In `store/screenshots/`, 1280 × 800. They show the real extension on a demo mailbox (`store/demo.html`) in which every name, address, and message is invented. `python store/screenshots.py` takes them again. Captions:
 
-1. The inbox in the dark theme, with the recoloured Compose button.
-2. An open message and a compose window, both dark.
-3. The settings popup.
+1. An open message in a dark mailbox, without and with Post Haste. (Demo mailbox)
+2. The Upgrade button is gone, and Compose takes its colours. (Demo mailbox)
+3. Compose and address suggestions, darkened to match. (Demo mailbox)
+4. Every feature has its own setting.
