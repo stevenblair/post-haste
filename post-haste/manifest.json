@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Post Haste",
-  "version": "0.10.7",
+  "version": "0.10.8",
   "description": "Dark loading screen, dark messages and compose, leaner rendering, and no needless \"Leave page?\" prompt for the Gmail web interface.",
   "icons": {
     "48": "icons/icon-48.png",
