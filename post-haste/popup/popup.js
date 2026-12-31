@@ -137,6 +137,23 @@
     return `Not found (${upgrade.candidates} coloured buttons in the top bar)`;
   }
 
+  function describeRefresh(refresh) {
+    if (!refresh) return 'Not active on this page';
+    const STATES = {
+      off: 'Off',
+      waiting: 'Waiting for Gmail to load',
+      native: 'Gmail’s own is on show',
+      unknown: 'Waiting to see where Gmail puts its own; open the inbox once',
+      covered: 'Something is open over it',
+      blocked: `Not shown: something there cannot be moved (${refresh.blockedBy})`,
+      shown: refresh.coveredBy ? `Added, but covered (${refresh.coveredBy})` : 'Added in its usual place',
+    };
+    const parts = [STATES[refresh.state]];
+    const { by, syncAfterMs } = refresh.lastPress;
+    if (by) parts.push(`Last press: Gmail synced after ${ms(syncAfterMs)} (${by})`);
+    return parts.join('\n');
+  }
+
   function describeDark(dark) {
     if (!dark) return 'Not active on this page';
     if (dark.mode === 'off') return 'Off';
@@ -185,6 +202,7 @@
     const rows = [
       ['Loading screen', describeBoot(report.boot)],
       ['Upgrade button', describeUpgrade(report.dark)],
+      ['Refresh button', describeRefresh(report.refresh)],
       ['Dark messages', describeDark(report.dark)],
       ['Clicks and keys', describeInteractions(report.interactions)],
       ['Sync requests', describeSyncs(report.syncs)],

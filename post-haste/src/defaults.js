@@ -19,6 +19,8 @@
     // Hide the Upgrade button in the top bar and give the Compose button
     // its colours.
     hideUpgrade: true,
+    // Keep a Refresh button on show, in one place, wherever Gmail has none.
+    alwaysRefresh: true,
   });
 
   const CHOICES = {

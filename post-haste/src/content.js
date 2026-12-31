@@ -969,6 +969,15 @@
     };
   }
 
+  // Which part of Gmail is open: the kind of place and how deep, never a
+  // label's name, a search, or a message's id.
+  function viewKind() {
+    const steps = location.hash.slice(1).split('/').filter(Boolean);
+    const known = ['inbox', 'starred', 'snoozed', 'sent', 'drafts', 'imp', 'all', 'spam', 'trash', 'scheduled',
+      'settings', 'search', 'label', 'category', 'chat', 'contacts'];
+    return `${known.includes(steps[0]) ? steps[0] : 'other'} depth ${steps.length}`;
+  }
+
   api.runtime.sendMessage({ type: 'gmt:selftest:hello' }).then(async (plan) => {
     if (!plan) return;
     document.addEventListener('gmt:write', () => { writesAt.push(performance.now()); });
@@ -988,6 +997,24 @@
         report: { loadedMsAgo: Math.round(performance.now()), window: [window.innerWidth, window.innerHeight], loading: frameReport(), dark: globalThis.GMT_DARK() },
       }).catch(() => {});
     }, 12000);
+    // The same for the Refresh button, each time it or the view changes.
+    let lastView = '';
+    let reported = '';
+    let reports = 0;
+    setInterval(() => {
+      if (document.visibilityState !== 'visible' || reports >= 40) return;
+      const refresh = globalThis.GMT_REFRESH();
+      const view = JSON.stringify([viewKind(), refresh.state, refresh.moved.length, refresh.lastPress]);
+      const settled = view === lastView;
+      lastView = view;
+      if (!settled || view === reported) return;
+      reported = view;
+      reports += 1;
+      api.runtime.sendMessage({
+        type: 'gmt:dev:page',
+        report: { view: viewKind(), window: [window.innerWidth, window.innerHeight], refresh: globalThis.GMT_REFRESH_SURVEY() },
+      }).catch(() => {});
+    }, 1000);
     setInterval(() => {
       api.runtime.sendMessage({ type: 'gmt:dev:tick' }).catch(() => {});
     }, 3000);
@@ -1026,6 +1053,7 @@
       syncs: summariseSyncs(),
       closeGuard: askPage(),
       dark: typeof globalThis.GMT_DARK === 'function' ? globalThis.GMT_DARK() : null,
+      refresh: typeof globalThis.GMT_REFRESH === 'function' ? globalThis.GMT_REFRESH() : null,
       closeLog: parseJSON(local.get(KEYS.closeLog)) || [],
     });
   });

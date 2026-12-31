@@ -40,7 +40,7 @@ OUT = HERE / "out"
 DOWNLOADS = OUT / "downloads"
 INBOX = "http://mail.google.com/mail/u/0/"
 ADDON_ID = json.loads((EXTENSION / "manifest.json").read_text(encoding="utf-8"))["browser_specific_settings"]["gecko"]["id"]
-DEFAULTS = dict(darkLoading="auto", darkMail="auto", hideUpgrade=True, lean=True, instantOpen=False, fastSync=True, closePrompt="smart")
+DEFAULTS = dict(darkLoading="auto", darkMail="auto", hideUpgrade=True, alwaysRefresh=True, lean=True, instantOpen=False, fastSync=True, closePrompt="smart")
 
 
 def extension_copy(name, dev):
@@ -1393,7 +1393,7 @@ def test_upgrade_button_is_hidden_and_compose_takes_its_colours(b):
         assert b.js("return ['status', 'account'].every((id) => document.getElementById(id).getClientRects().length > 0)")
         assert_compose_in_upgrade_colours(b, "on a dark theme")
         readout = b.popup_text()
-        line = " ".join(readout[readout.rindex("Upgrade button") + 14:readout.rindex("Dark messages")].split())
+        line = " ".join(readout[readout.rindex("Upgrade button") + 14:readout.rindex("Refresh button")].split())
         print("    readout:", line)
         assert line == "Hidden Compose button has its colours", line
 
@@ -1465,7 +1465,7 @@ def test_upgrade_button_is_hidden_and_compose_takes_its_colours(b):
         time.sleep(1.5)
         assert b.js("return document.querySelectorAll('[gmt-hide], [gmt-as]').length") == 0
         readout = b.popup_text()
-        line = " ".join(readout[readout.rindex("Upgrade button") + 14:readout.rindex("Dark messages")].split())
+        line = " ".join(readout[readout.rindex("Upgrade button") + 14:readout.rindex("Refresh button")].split())
         assert line == "Not found (0 coloured buttons in the top bar)", line
     finally:
         b.driver.switch_to.window(b.gmail_tab)
@@ -1489,6 +1489,188 @@ def test_dark_large_messages(b):
     b.wait_js("return !!document.querySelector('#big[gmt-dm=island]')", what="very large message filtered")
     darkest, lightest = light_and_dark(b, "#big")
     assert darkest < 0.06 and lightest > 0.25, (darkest, lightest)
+
+
+# --- the Refresh button that is always there ---
+
+ADDED = "document.querySelector('gmt-refresh:not([hidden])')"
+BOX = "(() => { const r = %s.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); })()"
+
+
+def box_of(b, what):
+    return b.js("return " + BOX % what)
+
+
+def element_box(b, element_id):
+    return box_of(b, f"document.getElementById('{element_id}')")
+
+
+def assert_refresh_at(b, home, where):
+    b.wait_js(f"return !!{ADDED}", what="Refresh added " + where)
+    time.sleep(0.1)
+    assert box_of(b, ADDED) == home, (where, box_of(b, ADDED), home)
+    # On top there, and over no other control.
+    assert b.js("return document.elementFromPoint(arguments[0], arguments[1]).tagName", home[0] + home[2] / 2, home[1] + home[3] / 2) == "GMT-REFRESH", where
+    under = b.js("""
+        const mine = %s.getBoundingClientRect();
+        return [...document.querySelectorAll('[role=button], [role=checkbox]')].filter((e) => {
+          const r = e.getBoundingClientRect();
+          return r.width && r.left < mine.right - 1 && r.right > mine.left + 1 && r.top < mine.bottom - 1 && r.bottom > mine.top + 1;
+        }).map((e) => e.id)""" % ADDED)
+    assert under == [], (where, under)
+
+
+def test_refresh_stays_in_one_place(b):
+    b.load("view=bars")
+    home = element_box(b, "native")
+    b.wait_js("return !!localStorage.getItem('gmt:refresh')", what="place learnt")
+    assert not b.js(f"return !!{ADDED}"), "added beside Gmail's own"
+    archive = element_box(b, "delete2")
+
+    # An open message: Archive, which was there, and what follows move along.
+    b.click("r1")
+    # Never seen without it: there within a few frames.
+    assert_refresh_at(b, home, "in a message")
+    b.driver.save_screenshot(str(OUT / "refresh-message.png"))
+    back, first, second = (element_box(b, name) for name in ("back", "archive2", "delete2"))
+    assert back[0] + back[2] <= home[0], (back, home)
+    assert first[0] >= home[0] + home[2] and second[0] >= first[0] + first[2], (home, first, second)
+    assert first[1] == back[1], "the toolbar broke onto two lines"
+    # As far from Refresh as from each other.
+    assert first[0] - home[0] == second[0] - first[0] == 44, (home, first, second)
+
+    # Back to the list: Gmail's own again, and exactly where it was.
+    b.click("back")
+    b.wait_js(f"return !{ADDED}", what="Gmail's own back")
+    assert element_box(b, "native") == home
+    # A ticked message.
+    b.click("tick")
+    assert_refresh_at(b, home, "with a message ticked")
+    first, second = element_box(b, "archive1"), element_box(b, "spam1")
+    assert first[0] - home[0] == second[0] - first[0] == 44, (home, first, second)
+    assert element_box(b, "tick")[0] == home[0] - 60, "the checkbox moved"
+    b.click("tick")
+    b.wait_js(f"return !{ADDED}", what="Gmail's own back")
+    assert element_box(b, "native") == home
+
+    # The settings have a title there.
+    b.js("location.hash = '#settings/general'")
+    assert_refresh_at(b, home, "in the settings")
+    b.driver.save_screenshot(str(OUT / "refresh-settings.png"))
+    text = b.js("const r = document.createRange(); r.selectNodeContents(document.getElementById('title')); return r.getBoundingClientRect().left")
+    assert text >= home[0] + home[2], (text, home)
+
+    # Folding the side menu carries it along with the rest.
+    b.click("fold")
+    time.sleep(0.8)
+    assert_refresh_at(b, [home[0] - 184, *home[1:]], "with the menu folded")
+
+    # A page opened straight at a message knows the place from last time.
+    b.js("location.hash = '#inbox/r1'")
+    b.load("view=bars&again=1#inbox/r1")
+    assert_refresh_at(b, home, "opened at a message")
+    assert "Added in its usual place" in b.popup_text()
+
+    # Nothing left behind when it is turned off.
+    b.set_settings(alwaysRefresh=False)
+    b.wait_js(f"return !{ADDED}", what="removed")
+    assert b.js("return document.querySelectorAll('[style*=margin-left]').length") == 0
+    assert archive[2] == 0
+
+
+def test_refresh_press_makes_gmail_sync(b):
+    for query, by in (("view=bars", "button"), ("view=bars&refresh=deaf", "focus")):
+        b.load(query)
+        b.wait_js("return !!localStorage.getItem('gmt:refresh')", what="place learnt")
+        time.sleep(0.6)
+        b.click("r1")
+        b.wait_js(f"return !!{ADDED}", what="Refresh added")
+        time.sleep(0.6)
+        before = b.js("return window.__syncs")
+        b.driver.find_element(By.CSS_SELECTOR, "gmt-refresh").click()
+        # Like Gmail's own, it does not move.
+        assert b.js(f"return {ADDED}.shadowRoot.getAnimations().length") == 0
+        b.wait_js(f"return window.__syncs > {before}", what="sync after a press: " + by)
+        time.sleep(0.8)
+        assert b.js("return window.__syncs") == before + 1
+        # Only Gmail's Refresh was pressed, and the message is still open.
+        assert b.js("return window.__pressed") == ["native"], b.js("return window.__pressed")
+        assert b.js("return location.hash") == "#inbox/r1"
+        text = b.popup_text()
+        assert f"({by})" in text[text.rindex("Refresh button"):], text
+
+
+def test_refresh_never_covers_another_button(b):
+    b.load("view=bars&back=nailed")
+    b.wait_js("return !!localStorage.getItem('gmt:refresh')", what="place learnt")
+    b.click("r1")
+    time.sleep(1.2)
+    assert not b.js(f"return !!{ADDED}")
+    assert b.js("return document.querySelectorAll('[style*=margin-left]').length") == 0
+    assert "cannot be moved" in b.popup_text()
+    # Nor a compose window opened over the toolbar, on whatever layer.
+    b.load("view=bars")
+    b.click("r1")
+    b.wait_js(f"return !!{ADDED}", what="Refresh added")
+    b.js("const d = document.createElement('div'); d.id = 'full'; d.setAttribute('role', 'dialog');"
+         "d.style.cssText = 'position:fixed;inset:0;background:#222;z-index:3'; document.body.append(d)")
+    b.wait_js(f"return !{ADDED}", what="gone under a compose window")
+    b.js("document.getElementById('full').remove()")
+    b.wait_js(f"return !!{ADDED}", what="Refresh back")
+    # Something over the whole window is over the button too.
+    b.load("view=bars")
+    b.click("r1")
+    b.wait_js(f"return !!{ADDED}", what="Refresh added")
+    b.js("const s = document.createElement('div'); s.id = 'scrim'; document.body.prepend(s)")
+    time.sleep(0.7)
+    home = json.loads(b.js("return localStorage.getItem('gmt:refresh')"))
+    assert b.js("return document.elementFromPoint(256 + arguments[0] + 10, arguments[1] + 10).id", home["x"], home["y"]) == "scrim"
+
+
+def test_refresh_survives_an_update_of_the_extension(b):
+    b.load("view=bars")
+    b.wait_js("return !!localStorage.getItem('gmt:refresh')", what="place learnt")
+    home = element_box(b, "native")
+    b.click("r1")
+    assert_refresh_at(b, home, "before the update")
+    b.js("document.querySelector('gmt-refresh').old = true")
+    b.driver.install_addon(str(OUT / "extension-release"), temporary=True)
+    b.wait_js(f"const e = {ADDED}; return !!e && !e.old", what="the new copy's button")
+    assert_refresh_at(b, home, "after the update")
+    assert b.js("return document.querySelectorAll('gmt-refresh').length") == 1
+    assert element_box(b, "archive2")[0] == home[0] + 44
+    b.click("back")
+    b.wait_js(f"return !{ADDED}", what="Gmail's own back")
+    assert b.js("return document.querySelectorAll('[style*=margin-left], [gmt-moved]').length") == 0
+
+
+def test_refresh_icon_can_be_seen(b):
+    for theme, light_icon in (("dark", True), ("light", False)):
+        b.load(f"view=bars&theme={theme}")
+        b.wait_js("return !!localStorage.getItem('gmt:refresh')", what="place learnt")
+        b.click("r1")
+        b.wait_js(f"return !!{ADDED}", what="Refresh added")
+        time.sleep(0.3)
+        values = [luminance(p) for p in pixels_of(b, "gmt-refresh")]
+        background = luminance(commonest_pixel(b, "gmt-refresh"))
+        icon = max(values) if light_icon else min(values)
+        ratio = (max(icon, background) + 0.05) / (min(icon, background) + 0.05)
+        print(f"    {theme}: icon against background {ratio:.1f} to 1")
+        assert (icon > background) is light_icon and ratio > 4.5, (theme, icon, background)
+        # Gmail's own icon measures 12 by 12, in the middle of its 20 by 20.
+        width, size, rows = decode_png(b.driver.get_screenshot_as_png())
+        left, top, _, _ = box_of(b, ADDED)
+        value = [[sum(rows[top + y][(left + x) * size:(left + x) * size + 3]) / 3 for x in range(20)] for y in range(20)]
+        pane = value[0][0]
+        strongest = max(abs(v - pane) for row in value for v in row)
+        # A quarter: Firefox smooths the curve faintly into the next row.
+        drawn = [(x, y) for y in range(20) for x in range(20) if abs(value[y][x] - pane) > strongest / 4]
+        extent = [min(x for x, _ in drawn), max(x for x, _ in drawn), min(y for _, y in drawn), max(y for _, y in drawn)]
+        assert extent == [4, 15, 4, 15], (theme, extent)
+        if theme == "dark":
+            brightest = max(pixels_of(b, "gmt-refresh"), key=sum)
+            # #ffffff at 70% on the pane, as Gmail's icons are.
+            assert all(abs(value - (0.7 * 255 + 0.3 * 0x1f)) < 3 for value in brightest), brightest
 
 
 TESTS = [
@@ -1532,6 +1714,11 @@ TESTS = [
     test_dark_popups,
     test_dark_large_messages,
     test_upgrade_button_is_hidden_and_compose_takes_its_colours,
+    test_refresh_stays_in_one_place,
+    test_refresh_press_makes_gmail_sync,
+    test_refresh_never_covers_another_button,
+    test_refresh_icon_can_be_seen,
+    test_refresh_survives_an_update_of_the_extension,
 ]
 
 

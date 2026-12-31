@@ -375,6 +375,10 @@
         if (cutOff.length > 8) cutOff.shift();
       });
     }
+    if (request) {
+      // For refresh.js, to tell whether a press made Gmail sync.
+      document.dispatchEvent(new CustomEvent('gmt:sync'));
+    }
     const result = xhrNative.send.apply(this, arguments);
     // @dev-only
     // For content.js, which times changes during a self-test.
@@ -394,6 +398,9 @@
     lastNudge = performance.now();
     window.dispatchEvent(new Event('focus'));
   }
+
+  // refresh.js, when pressing Gmail's own Refresh button started no sync.
+  document.addEventListener('gmt:refresh', () => { window.dispatchEvent(new Event('focus')); });
 
   let firstSyncTimer = 0;
 

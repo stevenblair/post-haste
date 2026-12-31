@@ -530,6 +530,94 @@ def remember_stars(body):
             for row, on in op[1][1]:
                 STARS[row] = bool(on)
 
+# Gmail's toolbars: a list with its Refresh button, the same list with a
+# message ticked, an open message, and the settings, which have a title and no
+# toolbar. Each view is built once and switched on and off, as Gmail does.
+# Refresh acts on the release after a press, and works while it is hidden;
+# with ?refresh=deaf it does nothing and only a focus event starts a sync.
+# With ?back=nailed the message's Back button is where Refresh would go,
+# and a margin does not move it.
+TOOLBARS = """<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Gmail</title>
+<style>
+html,body{margin:0;height:100%;font-family:arial,sans-serif;font-size:14px}
+body.dark{background:#111111;color:#e3e3e3}
+body.light{background:#f6f8fc;color:#1f1f1f}
+#side{position:fixed;left:0;top:64px;bottom:0;width:256px}
+body.folded #side{width:72px}
+#column{position:absolute;left:256px;right:16px;top:64px;bottom:16px}
+body.folded #column{left:72px}
+body.dark #column{background:#1f1f1f}
+body.light #column{background:#ffffff}
+/* Sizes, gaps, and layers as measured on real Gmail. */
+.bar{position:relative;z-index:3;display:flex;height:20px;padding:14px 16px}
+.group{display:flex;position:relative;margin-left:-12px;padding-right:8px}
+.T-I{position:relative;z-index:0;width:20px;height:20px;margin:0 12px;background:rgba(128,128,128,.25)}
+#tick{width:40px;height:20px;margin:0 12px;background:rgba(128,128,128,.25)}
+.off{display:none!important}
+#title{font-size:20px;font-weight:normal;margin:0;padding:12px 20px}
+body.nailed #back{position:fixed;right:calc(100% - 370px)}
+#scrim{position:fixed;inset:0;background:#000000;z-index:500}
+</style></head>
+<body class="__THEME__">
+<div id="side"><button id="fold">fold</button></div>
+<div id="column">
+  <div id="listview">
+    <div class="bar" gh="tm">
+      <div class="group"><div id="tick" role="checkbox"></div></div>
+      <div id="plain" class="group"><div id="native" class="T-I nu" act="20" role="button" data-tooltip="Actualiser"></div></div>
+      <div id="ticked" class="group off"><div id="archive1" class="T-I" role="button"></div><div id="spam1" class="T-I" role="button"></div></div>
+      <div class="group"><div id="more" class="T-I" role="button"></div></div>
+    </div>
+    <div role="main"><table><tbody><tr class="zA" id="r1"><td>Subject one</td></tr></tbody></table></div>
+  </div>
+  <div id="mailview" class="off">
+    <div class="bar" gh="mtb">
+      <div class="group"><div id="back" class="T-I" act="19" role="button"></div></div>
+      <div id="acts" class="group"><div id="archive2" class="T-I" act="7" role="button"></div><div id="delete2" class="T-I" act="10" role="button"></div></div>
+    </div>
+    <div role="main"><h2>Subject one</h2><p>Text</p></div>
+  </div>
+  <div id="setview" class="off"><div role="main"><h1 id="title">Settings for everything</h1><p>Language</p></div></div>
+</div>
+<script>
+const params = new URLSearchParams(location.search);
+const by = (id) => document.getElementById(id);
+window.__pressed = [];
+window.__syncs = 0;
+if (params.get('back') === 'nailed') document.body.classList.add('nailed');
+function syncNow() {
+  const request = new XMLHttpRequest();
+  request.open('POST', '/sync/u/0/i/s?hl=en');
+  request.onload = () => { window.__syncs += 1; };
+  request.send('[]');
+}
+let down = null;
+document.addEventListener('mousedown', (event) => { down = event.target; });
+document.addEventListener('mouseup', (event) => {
+  const button = event.target.closest('[role=button]');
+  if (!button || down !== event.target) return;
+  window.__pressed.push(button.id);
+  if (button.id === 'native' && params.get('refresh') !== 'deaf') syncNow();
+  if (button.id === 'back') location.hash = '#inbox';
+});
+window.addEventListener('focus', () => { if (params.get('refresh') === 'deaf') syncNow(); });
+by('tick').onclick = () => { by('plain').classList.toggle('off'); by('ticked').classList.toggle('off'); };
+by('fold').onclick = () => document.body.classList.toggle('folded');
+by('r1').onclick = () => { location.hash = '#inbox/r1'; };
+function route() {
+  const hash = location.hash;
+  by('listview').classList.toggle('off', hash === '#inbox/r1' || hash.startsWith('#settings'));
+  by('mailview').classList.toggle('off', hash !== '#inbox/r1');
+  by('setview').classList.toggle('off', !hash.startsWith('#settings'));
+}
+window.addEventListener('hashchange', route);
+route();
+window.__ready = true;
+</script>
+</body></html>
+"""
+
 PLAIN = """<!DOCTYPE html><html><head><meta charset="utf-8"><title>{title}</title></head>
 <body><p id="where">{title}</p></body></html>"""
 
@@ -613,6 +701,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 page = CONVERSATION.replace("__THEME__", theme).replace("__BUTTON__", 'gh="cm"')
             return self._send(page.replace("__TOPBAR__", topbar))
+        if path == "/mail/u/0/" and "view=bars" in url.query:
+            return self._send(TOOLBARS.replace("__THEME__", "light" if "theme=light" in url.query else "dark"))
         if path == "/mail/u/0/":
             page = INBOX
             if "screen=none" in url.query:

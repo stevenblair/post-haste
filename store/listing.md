@@ -17,6 +17,7 @@ Post Haste fixes a handful of everyday annoyances in Gmail on the web.
 - **Changes saved sooner.** Stars, read flags, and archiving reach Google in a fraction of a second. With an ad blocker on, Gmail can otherwise hold them back for 30 seconds or more.
 - **Fewer "Leave page?" prompts.** If a change is already on its way when you close the tab, Firefox finishes sending it. You are still asked when something could be lost, such as an open draft.
 - **Less animation.** Transitions and smooth scrolling are removed.
+- **Refresh always at hand.** The Refresh button stays in the same place when a message is open or ticked, and in the settings.
 - **No Upgrade button.** It is hidden from the top bar, and the Compose button takes its colours.
 
 Every feature can be turned off from the toolbar button.

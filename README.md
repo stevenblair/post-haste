@@ -15,6 +15,7 @@ Not affiliated with or endorsed by Google. Gmail is a trademark of Google LLC.
 | Changes saved slowly | Read flags, stars, and the like reach Google in a fraction of a second. With an ad blocker on, Gmail can otherwise hold them for 30 seconds or more. |
 | "Leave page?" prompt on closing the tab | A change still being sent is finished after the tab closes. The prompt appears only if something would be lost. |
 | Upgrade button in the top bar | Hidden, and its colours given to the Compose button. |
+| No Refresh button with a message open or ticked, or in the settings | Always shown, in the place Gmail gives it above the inbox. |
 
 Google changes Gmail's page without notice. Where the extension no longer
 recognises something, it stands back and Gmail behaves as it does without it.
@@ -41,6 +42,7 @@ the current Gmail tab.
 | Dark loading screen | In dark mode | Or *Always*, or *Never*. |
 | Dark messages and compose | With Gmail's dark theme | Or *Always*, or *Never*. |
 | Hide the Upgrade button | On | |
+| Always show Refresh | On | The buttons beside it move along to make room. |
 | Lean rendering | On | Removes transitions and smooth scrolling. |
 | Open mail on mouse-down | Off | Experimental. Dragging mail onto a label stops working. |
 | Send changes sooner | On | |

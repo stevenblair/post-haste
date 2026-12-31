@@ -115,7 +115,7 @@ def main():
             <div style="{label};left:662px;background:#0842a0;color:#d3e3fd">With Post Haste</div></body>""")
         settings = compose_image(b, f"""<body style="margin:0;overflow:hidden">
             <img style="{picture};filter:brightness(.6)" src="data:image/png;base64,{inbox}">
-            <div style="position:absolute;right:72px;top:{max(10, (HEIGHT - popup_height) // 2)}px;width:{POPUP_WIDTH}px;height:{popup_height}px;overflow:hidden;
+            <div style="position:absolute;right:72px;top:{max(4, (HEIGHT - popup_height) // 2)}px;width:{POPUP_WIDTH}px;height:{popup_height}px;overflow:hidden;
                 border-radius:8px;outline:1px solid #5a5d61;box-shadow:0 10px 40px #000c">
               <img style="display:block" src="data:image/png;base64,{popup}"></div></body>""")
 
